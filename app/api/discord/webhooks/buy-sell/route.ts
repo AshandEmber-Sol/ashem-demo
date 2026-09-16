@@ -42,7 +42,7 @@ function shortAddr(addr: string): string {
 }
 
 // Best-effort SOL/USD price. Never throws — a failure just means the embed skips the
-// USD line. Uses Jupiter's public price endpoint (no API key required).
+// USD line. Uses CoinGecko's public price endpoint (no API key required).
 async function getSolUsdPrice(): Promise<number | null> {
   try {
     const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd', {
@@ -176,7 +176,7 @@ async function alreadyPosted(signature: string): Promise<boolean> {
       body: JSON.stringify(['SET', `buysell:${signature}`, '1', 'NX', 'PX', 600000]),
     });
     const j = (await res.json()) as { result?: string | null };
-    return j.result !== 'OK';
+    return j.result !== 'OK'; // 'OK' = first time → post; anything else = already seen → skip
   } catch {
     return false;
   }
@@ -222,7 +222,7 @@ async function buildEmbed(swap: ParsedSwap): Promise<Embed> {
         value: `[Solscan tx](https://solscan.io/tx/${swap.signature}) · [Dexscreener](https://dexscreener.com/solana/${MINT}) · [mint](${solscanToken(MINT)})`,
       },
     ],
-        image: { url: LOGO_URL }, // large, full-width brand image (not the tiny corner thumbnail)
+    image: { url: LOGO_URL }, // large, full-width brand image (not the tiny corner thumbnail)
     footer: FOOTER,
     timestamp: new Date().toISOString(),
   };
@@ -250,7 +250,7 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'invalid JSON' }, { status: 400 });
   }
-  
+
   // Minimum SOL size before it's worth posting, so single-lamport dust/arb bots don't
   // spam the channel. Default 0.05 SOL (~a few USD); override with ASHEM_BUY_ALERT_MIN_SOL.
   const minSol = Number(optionalEnv('ASHEM_BUY_ALERT_MIN_SOL', '0.05'));
@@ -259,11 +259,6 @@ export async function POST(req: NextRequest) {
   for (const tx of body) {
     const swap = parseSwap(tx);
     if (!swap || swap.ashemAmount <= 0) continue;
-    // viejo:
-    if (swap.solAmount < minSol) continue;
-
-    try {
-// nuevo:
     if (swap.solAmount < minSol) continue;
     if (await alreadyPosted(swap.signature)) continue; // idempotent: skip duplicate deliveries
 
