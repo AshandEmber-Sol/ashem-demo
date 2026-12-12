@@ -43,6 +43,12 @@ export function Footer() {
         <ExternalLink site="github" href="https://github.com/AshandEmber-Sol" className="text-xs text-muted">
           AshandEmber-Sol
         </ExternalLink>
+                <a
+          href="mailto:team@ashem.xyz"
+          className="text-xs text-muted underline decoration-transparent underline-offset-2 transition-colors hover:text-accent hover:decoration-accent"
+        >
+          team@ashem.xyz
+        </a>
         <Link
           href="/hearth"
           className="text-xs text-muted underline decoration-transparent underline-offset-2 transition-colors hover:text-accent hover:decoration-accent"
