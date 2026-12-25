@@ -54,6 +54,7 @@ Bounties are **denominated in SOL** (not $ASHEM). The model is a **hybrid**: a m
 - Bounties are paid from a **dedicated bounty wallet**, separate from the dev, authority, and dispenser wallets.
 - The "% of funds at risk" is **only the formula for how much we pay — never the source of the money**. Payments never come from the locked/burned LP or the fee vault; the bounty wallet is funded separately.
 - Confirmed reports and payments are recorded in a **public ledger** (date, severity, amount, reporter wallet, fix commit).
+- **Known issues are not eligible:** findings already reported, already fixed, or publicly disclosed as a known residual risk (e.g. in a closed issue or advisory) are not paid again. Only the first valid report of a given issue qualifies.
 
 ## Disclosure
 
