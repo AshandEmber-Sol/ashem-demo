@@ -8,11 +8,17 @@ const url = process.env.KV_REST_API_URL
 const token = process.env.KV_REST_API_TOKEN
 const redis = url && token ? new Redis({ url, token }) : null
 
-let memLast = 0 // in-memory fallback only (dev/preview without KV)
+// In-memory fallback only (dev/preview without KV). Keyed per cooldown key so
+// independent locks (e.g. per-wallet and per-IP) don't collide with each other.
+const memUntil = new Map<string, number>()
+
+// True when cooldowns are backed by Redis, i.e. atomic and shared across all
+// serverless instances. Endpoints that move funds must refuse to run without it.
+export const hasDurableCooldown = redis !== null
 
 export type CooldownResult = { ok: true } | { ok: false; waitMs: number }
 
-// Atomically claim a global cooldown slot for `ms`. Returns ok:true if the
+// Atomically claim a cooldown slot for `key` for `ms`. Returns ok:true if the
 // caller may proceed (it now holds the slot), or ok:false with the time left.
 // Concurrent callers race on SET NX; exactly one wins.
 export async function acquireCooldown(key: string, ms: number): Promise<CooldownResult> {
@@ -23,8 +29,9 @@ export async function acquireCooldown(key: string, ms: number): Promise<Cooldown
     return { ok: false, waitMs: ttl > 0 ? ttl : ms }
   }
   const now = Date.now()
-  if (now - memLast < ms) return { ok: false, waitMs: ms - (now - memLast) }
-  memLast = now
+  const until = memUntil.get(key) ?? 0
+  if (now < until) return { ok: false, waitMs: until - now }
+  memUntil.set(key, now + ms)
   return { ok: true }
 }
 
@@ -32,5 +39,5 @@ export async function acquireCooldown(key: string, ms: number): Promise<Cooldown
 // failed and should be retryable immediately.
 export async function releaseCooldown(key: string): Promise<void> {
   if (redis) await redis.del(key)
-  else memLast = 0
+  else memUntil.delete(key)
 }
