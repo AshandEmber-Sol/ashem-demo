@@ -66,12 +66,20 @@ function useHearthData() {
   })
   useEffect(() => {
     let alive = true
-    const load = async () => {
-      const out: Partial<typeof d> = {}
-      try { const j = await (await fetch('/api/hearth/proof', { cache: 'no-store' })).json(); out.verifications = j?.verifications?.total ?? 0; out.online = j?.online ?? null } catch {}
-      try { const j = await (await fetch('/api/hearth/burns', { cache: 'no-store' })).json(); out.burns = Array.isArray(j?.burns) ? j.burns : [] } catch {}
-      try { const j = await (await fetch('/api/mainnet-state', { cache: 'no-store' })).json(); if (typeof j?.supply === 'number') out.pct = Math.max(0, Math.min(100, ((1_000_000_000 - j.supply) / 700_000_000) * 100)) } catch {}
-      if (alive) setD((prev) => ({ ...prev, ...out }))
+    // The three sources load in parallel and each one paints as soon as it arrives —
+    // the hero no longer waits on the Discord widget.
+    const get = (url: string) => fetch(url, { cache: 'no-store' }).then((r) => r.json())
+    const apply = (out: Partial<typeof d>) => { if (alive) setD((prev) => ({ ...prev, ...out })) }
+    const load = () => {
+      get('/api/mainnet-state')
+        .then((j) => { if (typeof j?.supply === 'number') apply({ pct: Math.max(0, Math.min(100, ((1_000_000_000 - j.supply) / 700_000_000) * 100)) }) })
+        .catch(() => {})
+      get('/api/hearth/burns')
+        .then((j) => apply({ burns: Array.isArray(j?.burns) ? j.burns : [] }))
+        .catch(() => {})
+      get('/api/hearth/proof')
+        .then((j) => apply({ verifications: j?.verifications?.total ?? 0, online: j?.online ?? null }))
+        .catch(() => {})
     }
     load()
     const iv = window.setInterval(load, 45000)
@@ -84,7 +92,7 @@ export default function Hearth() {
   const remaining = useHarvestCountdown()
   const { verifications, online, burns, pct } = useHearthData()
 
-  const pctText = pct === null ? '0.00' : pct.toFixed(2)
+  const pctText = pct === null ? '—' : pct.toFixed(2)
   // Dust harvests (< 1 ASHEM) round to "0 burned" — hide them, but never leave the feed empty if burns exist.
   const shownBurns = burns ? (burns.filter((b) => b.amount >= 1).length ? burns.filter((b) => b.amount >= 1) : burns.slice(0, 1)) : null
   const verifText = verifications === null ? '—' : verifications.toLocaleString('en-US')
@@ -111,7 +119,7 @@ export default function Hearth() {
           <p className="eyebrow">THE ENDGAME</p>
           <h1>The burn has a finish line.</h1>
           <p className="hero-copy">$ASHEM burns toward a fixed floor of 300M — and then it stops, forever.<br />This is how far the fire has traveled.</p>
-          <span className="status-badge"><span className="status-dot" />{pct && pct > 0 ? `BURNING · ${pctText}% OF THE WAY TO THE FLOOR` : 'AWAITING THE FIRST BURN'}</span>
+          <span className="status-badge"><span className="status-dot" />{pct === null ? 'BURNING TOWARD THE 300M FLOOR' : pct > 0 ? `BURNING · ${pctText}% OF THE WAY TO THE FLOOR` : 'AWAITING THE FIRST BURN'}</span>
 
           <div className="timeline-wrap" aria-label="Burn progress timeline">
             <div className="timeline-stages">
@@ -127,7 +135,7 @@ export default function Hearth() {
             </div>
           </div>
 
-          <p className="hero-note">{pctText}% of the 700M burnable gone — including the one-time 350M upfront burn. The guard burns 2/3 of every fee it harvests; each burn moves the marker toward the endgame.</p>
+          <p className="hero-note">{pct === null ? 'Reading the live supply…' : `${pctText}% of the 700M burnable gone`} — including the one-time 350M upfront burn. The guard burns 2/3 of every fee it harvests; each burn moves the marker toward the endgame.</p>
         </section>
 
         <div className="dashboard-grid">
@@ -145,6 +153,11 @@ export default function Hearth() {
                   </li>
                 ))}
               </ul>
+            ) : burns === null ? (
+              <div className="empty-pulse" aria-busy="true">
+                <span className="ember-glyph" aria-hidden="true" />
+                <p>Reading the latest burns from the guard ledger…</p>
+              </div>
             ) : (
               <div className="empty-pulse">
                 <span className="ember-glyph" aria-hidden="true" />
