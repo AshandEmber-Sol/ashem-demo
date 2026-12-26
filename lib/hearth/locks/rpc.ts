@@ -12,7 +12,7 @@ export class RpcError extends Error {
   }
 }
 
-export async function rpc<T = unknown>(method: string, params: unknown[], attempt = 0): Promise<T> {
+export async function rpc<T = unknown>(method: string, params: unknown[], attempt = 0, timeoutMs = 15_000): Promise<T> {
   let res: Response
   try {
     res = await fetch(RPC_URL, {
@@ -20,21 +20,21 @@ export async function rpc<T = unknown>(method: string, params: unknown[], attemp
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
   } catch {
     throw new RpcError(method, 'network')
   }
   if (res.status === 429 && attempt < 3) {
     await new Promise((r) => setTimeout(r, 600 * (attempt + 1)))
-    return rpc<T>(method, params, attempt + 1)
+    return rpc<T>(method, params, attempt + 1, timeoutMs)
   }
   if (!res.ok) throw new RpcError(method, res.status)
   const j = (await res.json()) as { result?: T; error?: { code: number } }
   if (j.error) {
     if (j.error.code === 429 && attempt < 3) {
       await new Promise((r) => setTimeout(r, 600 * (attempt + 1)))
-      return rpc<T>(method, params, attempt + 1)
+      return rpc<T>(method, params, attempt + 1, timeoutMs)
     }
     throw new RpcError(method, j.error.code)
   }
@@ -83,10 +83,11 @@ export async function gpa(
   program: string,
   filters: Filter[],
   dataSlice?: { offset: number; length: number },
+  timeoutMs?: number,
 ): Promise<{ pubkey: string; data: Buffer }[]> {
   const cfg: Record<string, unknown> = { encoding: 'base64', commitment: 'confirmed', filters }
   if (dataSlice) cfg.dataSlice = dataSlice
-  const r = await rpc<{ pubkey: string; account: { data: [string, string] } }[]>('getProgramAccounts', [program, cfg])
+  const r = await rpc<{ pubkey: string; account: { data: [string, string] } }[]>('getProgramAccounts', [program, cfg], 0, timeoutMs)
   return r.map((x) => ({ pubkey: x.pubkey, data: Buffer.from(x.account.data[0], 'base64') }))
 }
 
