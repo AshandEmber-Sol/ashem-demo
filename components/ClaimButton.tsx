@@ -1,13 +1,72 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { ExternalLink } from './ExternalLink'
+
+// Cloudflare Turnstile (human check). The widget only renders when the site
+// key is configured; the server enforces it only when TURNSTILE_SECRET_KEY is set.
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+
+type TurnstileApi = {
+  render: (el: HTMLElement, opts: Record<string, unknown>) => string
+  reset: (id?: string) => void
+  remove: (id?: string) => void
+}
+declare global {
+  interface Window { turnstile?: TurnstileApi }
+}
+
+let turnstileScript: Promise<void> | null = null
+function loadTurnstile(): Promise<void> {
+  if (window.turnstile) return Promise.resolve()
+  if (!turnstileScript) {
+    turnstileScript = new Promise((resolve, reject) => {
+      const el = document.createElement('script')
+      el.src = TURNSTILE_SRC
+      el.async = true
+      el.defer = true
+      el.onload = () => resolve()
+      el.onerror = () => { turnstileScript = null; reject(new Error('turnstile failed to load')) }
+      document.head.appendChild(el)
+    })
+  }
+  return turnstileScript
+}
+
+type ClaimResult = { sol: number; ashem: number; solscan: string }
 
 export function ClaimButton() {
   const { publicKey } = useWallet()
   const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<any>(null)
+  const [result, setResult] = useState<ClaimResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [token, setToken] = useState<string | null>(null)
+  const widgetRef = useRef<HTMLDivElement>(null)
+  const widgetId = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY) return
+    let cancelled = false
+    loadTurnstile()
+      .then(() => {
+        if (cancelled || !widgetRef.current || !window.turnstile || widgetId.current) return
+        widgetId.current = window.turnstile.render(widgetRef.current, {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: 'claim', // must match TURNSTILE_ACTION in lib/turnstile.ts
+          theme: 'dark',
+          callback: (t: string) => setToken(t),
+          'expired-callback': () => setToken(null),
+          'error-callback': () => setToken(null),
+        })
+      })
+      .catch(() => { if (!cancelled) setError('human check failed to load — disable blockers and reload') })
+    return () => {
+      cancelled = true
+      if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current)
+      widgetId.current = null
+    }
+  }, [])
 
   async function claim() {
     if (!publicKey) return
@@ -16,19 +75,25 @@ export function ClaimButton() {
       const res = await fetch('/api/dispense', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ wallet: publicKey.toBase58() }),
+        body: JSON.stringify({ wallet: publicKey.toBase58(), turnstileToken: token }),
       })
       const data = await res.json()
       if (!res.ok) setError(data.error || 'dispense failed')
       else setResult(data)
-    } catch (e: any) {
-      setError(String(e?.message ?? e))
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
     } finally {
       setLoading(false)
+      // Turnstile tokens are single-use: get a fresh one for any retry.
+      if (TURNSTILE_SITE_KEY) {
+        setToken(null)
+        if (widgetId.current && window.turnstile) window.turnstile.reset(widgetId.current)
+      }
     }
   }
 
   const locked = !publicKey
+  const needsHuman = Boolean(TURNSTILE_SITE_KEY) && !token
 
   return (
     <section className="card-obsidian p-6 flex flex-col gap-5 relative overflow-hidden">
@@ -70,9 +135,11 @@ export function ClaimButton() {
             no allocation, whitelist, or expectation for mainnet.
           </p>
 
+          {TURNSTILE_SITE_KEY && <div ref={widgetRef} className="min-h-[65px]" />}
+
           <button
             onClick={claim}
-            disabled={locked || loading}
+            disabled={locked || loading || needsHuman}
             className="btn-fire self-start rounded-xl px-5 py-2.5 text-sm relative overflow-hidden"
           >
             {loading && (
@@ -84,7 +151,7 @@ export function ClaimButton() {
                 Dispensing…
               </span>
             )}
-            {!loading && (locked ? 'Connect Wallet First' : 'Claim Test Funds')}
+            {!loading && (locked ? 'Connect Wallet First' : needsHuman ? 'Complete the check above' : 'Claim Test Funds')}
           </button>
         </div>
       </div>
