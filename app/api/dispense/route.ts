@@ -11,7 +11,7 @@ import {
   connection, ASHEM_MINT, ASHEM_DECIMALS, getDispenser,
   DISPENSE_SOL_LAMPORTS, DISPENSE_ASHEM_UI, RATE_LIMIT_MS,
 } from '@/lib/solana'
-import { acquireCooldown, releaseCooldown, hasDurableCooldown } from '@/lib/cooldown'
+import { acquireCooldown, releaseCooldown, reserveSlot, releaseSlot, hasDurableCooldown } from '@/lib/cooldown'
 import { verifyTurnstile } from '@/lib/turnstile'
 
 export const runtime = 'nodejs'
@@ -19,6 +19,12 @@ export const runtime = 'nodejs'
 // Per-IP window (defaults to the per-wallet window). Raises the cost of Sybil
 // claims with fresh keypairs: each claim now also needs a fresh IP.
 const IP_WINDOW_MS = Number(process.env.DISPENSE_IP_WINDOW_HOURS || RATE_LIMIT_MS / 3_600_000) * 3_600_000
+
+// Global ceiling on successful claims per UTC day, across all wallets and IPs.
+// Bounds the worst case (captcha farms, residential proxies) to a known daily
+// outflow instead of "until the dispenser is empty".
+const DAILY_CAP = Math.max(1, Number(process.env.DISPENSE_DAILY_CAP || 50))
+const DAY_MS = 86_400_000
 
 // On Vercel, x-real-ip / x-forwarded-for are set by the edge and can't be
 // spoofed by the client. Missing header (local dev) collapses into one shared
@@ -69,9 +75,10 @@ export async function POST(req: NextRequest) {
 
   const walletKey = `dispense:wallet:${recipient.toBase58()}`
   const ipKey = `dispense:ip:${ipAddr}`
-  const held: string[] = []
+  const dayKey = `dispense:daily:${new Date().toISOString().slice(0, 10)}`
+  const held: Array<() => Promise<void>> = []
   const releaseAll = async () => {
-    await Promise.allSettled(held.map((k) => releaseCooldown(k)))
+    await Promise.allSettled(held.map((release) => release()))
   }
 
   // Atomic locks (Redis SET NX) BEFORE any check or send: concurrent requests
@@ -86,7 +93,7 @@ export async function POST(req: NextRequest) {
         { status: 429 },
       )
     }
-    held.push(walletKey)
+    held.push(() => releaseCooldown(walletKey))
 
     const ip = await acquireCooldown(ipKey, IP_WINDOW_MS)
     if (!ip.ok) {
@@ -96,7 +103,18 @@ export async function POST(req: NextRequest) {
         { status: 429 },
       )
     }
-    held.push(ipKey)
+    held.push(() => releaseCooldown(ipKey))
+
+    // Taken last, so a wallet/IP rejection never consumes a daily slot.
+    const day = await reserveSlot(dayKey, DAILY_CAP, 2 * DAY_MS)
+    if (!day.ok) {
+      await releaseAll() // nothing was claimed — free the wallet/IP slots too
+      return NextResponse.json(
+        { error: 'daily faucet limit reached — resets at 00:00 UTC' },
+        { status: 429 },
+      )
+    }
+    held.push(() => releaseSlot(dayKey))
   } catch (e: unknown) {
     await releaseAll()
     // Fail closed: if the lock store is down, nothing is sent.
