@@ -10,6 +10,7 @@ import './hearth.css'
 import LiquidityScanner from './LiquidityScanner'
 import LockVerifier from './LockVerifier'
 import TokenInspector from './TokenInspector'
+import BurnHistory from './BurnHistory'
 
 // ── Real, public data (see -ASHEM/docs/MAINNET-DEPLOY-LOG.md) ──
 const LINKS = {
@@ -84,6 +85,8 @@ export default function Hearth() {
   const { verifications, online, burns, pct } = useHearthData()
 
   const pctText = pct === null ? '0.00' : pct.toFixed(2)
+  // Dust harvests (< 1 ASHEM) round to "0 burned" — hide them, but never leave the feed empty if burns exist.
+  const shownBurns = burns ? (burns.filter((b) => b.amount >= 1).length ? burns.filter((b) => b.amount >= 1) : burns.slice(0, 1)) : null
   const verifText = verifications === null ? '—' : verifications.toLocaleString('en-US')
   const onlineText = online === null ? '—' : String(online)
 
@@ -108,7 +111,7 @@ export default function Hearth() {
           <p className="eyebrow">THE ENDGAME</p>
           <h1>The burn has a finish line.</h1>
           <p className="hero-copy">$ASHEM burns toward a fixed floor of 300M — and then it stops, forever.<br />This is how far the fire has traveled.</p>
-          <span className="status-badge"><span className="status-dot" />AWAITING THE FIRST BURN</span>
+          <span className="status-badge"><span className="status-dot" />{pct && pct > 0 ? `BURNING · ${pctText}% OF THE WAY TO THE FLOOR` : 'AWAITING THE FIRST BURN'}</span>
 
           <div className="timeline-wrap" aria-label="Burn progress timeline">
             <div className="timeline-stages">
@@ -124,7 +127,7 @@ export default function Hearth() {
             </div>
           </div>
 
-          <p className="hero-note">{pctText}% of the 700M burnable gone — the burn begins when the fee starts flowing (with trading). Every burn moves the marker toward the endgame.</p>
+          <p className="hero-note">{pctText}% of the 700M burnable gone — including the one-time 350M upfront burn. The guard burns 2/3 of every fee it harvests; each burn moves the marker toward the endgame.</p>
         </section>
 
         <div className="dashboard-grid">
@@ -132,9 +135,9 @@ export default function Hearth() {
           <section className="dashboard-panel" id="pulse" aria-labelledby="pulse-title">
             <div className="panel-heading"><h2 id="pulse-title">Burn pulse</h2><span className="eyebrow">EVERY 6H</span></div>
             <div className="countdown-block"><p className="eyebrow">NEXT HARVEST IN</p><strong>{remaining}</strong></div>
-            {burns && burns.length > 0 ? (
+            {shownBurns && shownBurns.length > 0 ? (
               <ul className="burn-list">
-                {burns.map((b) => (
+                {shownBurns.map((b) => (
                   <li key={b.tx}>
                     <span className="fdot" />
                     <span><b>{b.amount.toLocaleString('en-US')}</b> ASHEM burned</span>
@@ -171,6 +174,9 @@ export default function Hearth() {
             </ul>
           </section>
         </div>
+
+        {/* Burn history */}
+        <BurnHistory />
 
         {/* Liquidity Risk Scanner */}
         <LiquidityScanner />
