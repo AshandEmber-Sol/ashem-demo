@@ -57,14 +57,24 @@ export async function getAccount(address: string): Promise<Acct | null> {
   return toAcct(r.value)
 }
 
-export async function getMultiple(addresses: string[]): Promise<(Acct | null)[]> {
-  const out: (Acct | null)[] = []
-  for (let i = 0; i < addresses.length; i += 100) {
-    const chunk = addresses.slice(i, i + 100)
-    const r = await rpc<{ value: RawAcct[] }>('getMultipleAccounts', [chunk, { encoding: 'base64', commitment: 'confirmed' }])
-    out.push(...r.value.map(toAcct))
+export async function getMultiple(
+  addresses: string[],
+  opts: { dataSlice?: { offset: number; length: number }; concurrency?: number } = {},
+): Promise<(Acct | null)[]> {
+  const chunks: string[][] = []
+  for (let i = 0; i < addresses.length; i += 100) chunks.push(addresses.slice(i, i + 100))
+  const results: (Acct | null)[][] = new Array(chunks.length)
+  const cfg = { encoding: 'base64', commitment: 'confirmed', ...(opts.dataSlice ? { dataSlice: opts.dataSlice } : {}) }
+  let next = 0
+  const worker = async () => {
+    while (next < chunks.length) {
+      const i = next++
+      const r = await rpc<{ value: RawAcct[] }>('getMultipleAccounts', [chunks[i], cfg])
+      results[i] = r.value.map(toAcct)
+    }
   }
-  return out
+  await Promise.all(Array.from({ length: Math.min(opts.concurrency ?? 1, chunks.length) }, worker))
+  return results.flat()
 }
 
 export type Filter = { dataSize: number } | { memcmp: { offset: number; bytes: string } }

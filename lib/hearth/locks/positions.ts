@@ -8,6 +8,7 @@ import { PublicKey } from '@solana/web3.js'
 import { Acct, currentSlot, getMultiple, gpa, gpaCount, i32, pct, pk, u128, u16, u64, u8 } from './rpc'
 import { LockEntry, LockReport, POOL_LABEL, PROGRAMS, emptyBuckets, round } from './types'
 
+const MAX_NFT_CHECK = 12_000
 const MAX_CLMM_POSITIONS = 20_000
 const MAX_DLMM_POSITIONS = 400
 const Q64 = 2 ** 64
@@ -59,29 +60,47 @@ export async function scanRaydiumClmm(pool: string, acct: Acct): Promise<LockRep
   const filters = [{ dataSize: 281 }, { memcmp: { offset: 41, bytes: pool } }]
   const count = await gpaCount(PROGRAMS.raydiumClmm, filters)
   if (count > MAX_CLMM_POSITIONS) throw new Error('too-many-positions')
-  const positions = await gpa(PROGRAMS.raydiumClmm, filters, { offset: 73, length: 24 })
+  // Slice from nftMint (9) through liquidity (81..97): nftMint +0, tickLower +64, tickUpper +68, liquidity +72.
+  const positions = await gpa(PROGRAMS.raydiumClmm, filters, { offset: 9, length: 88 })
   const locked = await gpa(PROGRAMS.raydiumLock, [{ memcmp: { offset: 41, bytes: pool } }], { offset: 73, length: 32 })
   const lockedIds = new Set(locked.map((l) => bs58.encode(l.data.subarray(0, 32))))
 
+  // A position whose NFT was burned (mint supply 0, or mint closed) can never be withdrawn.
+  let burnedChecked = false
+  let burnedMint: boolean[] = []
+  if (positions.length <= MAX_NFT_CHECK) {
+    try {
+      const mints = await getMultiple(positions.map((p) => pk(p.data, 0)), { dataSlice: { offset: 36, length: 8 }, concurrency: 3 })
+      burnedMint = mints.map((m) => !m || u64(m.data, 0) === 0n)
+      burnedChecked = true
+    } catch { /* fall back to Burn & Earn only */ }
+  }
+
   let total = 0
   let lockedV = 0
-  for (const p of positions) {
-    const v = clmmValue(toNum(u128(p.data, 8)), i32(p.data, 0), i32(p.data, 4), sp)
+  let burnedV = 0
+  let burnedN = 0
+  positions.forEach((p, i) => {
+    const v = clmmValue(toNum(u128(p.data, 72)), i32(p.data, 64), i32(p.data, 68), sp)
     total += v
     if (lockedIds.has(p.pubkey)) lockedV += v
-  }
+    else if (burnedMint[i]) { burnedV += v; burnedN++ }
+  })
   const notes = ['Shares are measured by the current value of each position.']
   try {
     const cov = coverageNote(total, await vaultValue(pk(acct.data, 137), pk(acct.data, 169), sp * sp))
     if (cov) notes.push(cov)
   } catch { /* cosmetic */ }
+  if (!burnedChecked) notes.push('Positions whose NFT was burned weren’t checked for this pool, so the burned share may be understated.')
   const b = emptyBuckets()
   const share = (x: number) => (total > 0 ? round((x / total) * 100) : 0)
   b.lockedForever = share(lockedV)
-  b.unlocked = round(Math.max(0, 100 - b.lockedForever))
-  const locks: LockEntry[] = lockedV > 0
-    ? [{ kind: 'burn-and-earn', pct: b.lockedForever, proof: PROGRAMS.raydiumLock, label: `Raydium Burn & Earn — locked forever (${lockedIds.size} position${lockedIds.size === 1 ? '' : 's'})` }]
-    : []
+  b.burned = share(burnedV)
+  b.unlocked = round(Math.max(0, 100 - b.lockedForever - b.burned))
+  const plural = (n: number) => `${n} position${n === 1 ? '' : 's'}`
+  const locks: LockEntry[] = []
+  if (burnedV > 0) locks.push({ kind: 'burned', pct: b.burned, label: `Position NFT burned — gone forever (${plural(burnedN)})` })
+  if (lockedV > 0) locks.push({ kind: 'burn-and-earn', pct: b.lockedForever, proof: PROGRAMS.raydiumLock, label: `Raydium Burn & Earn — locked forever (${plural(lockedIds.size)})` })
   return {
     found: true, pool, poolType: 'raydium-clmm', poolLabel: POOL_LABEL['raydium-clmm'], basis: 'position-value',
     buckets: total > 0 ? b : { ...b, unlocked: 0, unclassified: 100 },
