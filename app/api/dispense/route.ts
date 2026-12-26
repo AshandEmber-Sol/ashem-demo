@@ -12,6 +12,7 @@ import {
   DISPENSE_SOL_LAMPORTS, DISPENSE_ASHEM_UI, RATE_LIMIT_MS,
 } from '@/lib/solana'
 import { acquireCooldown, releaseCooldown, hasDurableCooldown } from '@/lib/cooldown'
+import { verifyTurnstile } from '@/lib/turnstile'
 
 export const runtime = 'nodejs'
 
@@ -39,8 +40,11 @@ function hours(ms: number) {
 
 export async function POST(req: NextRequest) {
   let recipient: PublicKey
+  let turnstileToken: unknown
   try {
-    recipient = new PublicKey((await req.json()).wallet)
+    const body = await req.json()
+    recipient = new PublicKey(body.wallet)
+    turnstileToken = body.turnstileToken
   } catch {
     return NextResponse.json({ error: 'invalid wallet' }, { status: 400 })
   }
@@ -51,8 +55,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'faucet temporarily unavailable' }, { status: 503 })
   }
 
+  // Human check (Cloudflare Turnstile) before any lock is taken, so a failed
+  // or missing captcha doesn't burn the wallet/IP slot. No-op until
+  // TURNSTILE_SECRET_KEY is configured.
+  const ipAddr = clientIp(req)
+  const human = await verifyTurnstile(turnstileToken, ipAddr)
+  if (!human.ok) {
+    if (human.reason === 'unavailable') {
+      return NextResponse.json({ error: 'human check unavailable — try again shortly' }, { status: 503 })
+    }
+    return NextResponse.json({ error: 'human check failed — please complete the challenge and retry' }, { status: 403 })
+  }
+
   const walletKey = `dispense:wallet:${recipient.toBase58()}`
-  const ipKey = `dispense:ip:${clientIp(req)}`
+  const ipKey = `dispense:ip:${ipAddr}`
   const held: string[] = []
   const releaseAll = async () => {
     await Promise.allSettled(held.map((k) => releaseCooldown(k)))
