@@ -184,3 +184,26 @@
 @media (prefers-reduced-motion: reduce) {
   .ashem-hearth .active .stage-node { animation: none; }
 }
+
+/* ── LP Lock Verifier ── */
+.ashem-hearth .lock-bar { display: flex; height: 10px; background: #201e1c; border-radius: 999px; overflow: hidden; margin: 18px 0 12px; gap: 2px; }
+.ashem-hearth .lock-bar > span { display: block; height: 100%; transition: width .4s ease; }
+.ashem-hearth .seg-forever { background: #3f7a50; }
+.ashem-hearth .seg-forever-2 { background: var(--green); }
+.ashem-hearth .seg-time { background: var(--amber); }
+.ashem-hearth .seg-open { background: var(--orange); }
+.ashem-hearth .seg-unknown { background: #4f4941; }
+.ashem-hearth .lock-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; padding: 0; margin: 0 0 14px; font-size: 13px; color: #b9b0a5; }
+.ashem-hearth .lock-legend strong { color: #efe7dc; font-family: var(--font-mono, monospace); margin-left: 4px; }
+.ashem-hearth .lock-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.ashem-hearth .lock-list, .ashem-hearth .lock-holders ul { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.ashem-hearth .lock-list li, .ashem-hearth .lock-holders li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid #2a2724; border-radius: 8px; background: rgba(255,255,255,.015); font-size: 13px; color: #d8cfc4; }
+.ashem-hearth .lock-list em { font-style: normal; color: #9d9489; }
+.ashem-hearth .lock-proof { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.ashem-hearth .lock-proof strong, .ashem-hearth .lock-holders strong { font-family: var(--font-mono, monospace); color: #efe7dc; }
+.ashem-hearth .lock-proof a, .ashem-hearth .lock-holders a { color: #9fb7c9; text-decoration: none; font-family: var(--font-mono, monospace); font-size: 12px; }
+.ashem-hearth .lock-proof a:hover, .ashem-hearth .lock-holders a:hover { text-decoration: underline; }
+.ashem-hearth .lock-holders .eyebrow { display: block; margin-bottom: 8px; }
+@media (max-width: 560px) {
+  .ashem-hearth .lock-list li { flex-direction: column; align-items: flex-start; }
+}
