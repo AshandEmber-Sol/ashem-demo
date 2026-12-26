@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import './hearth.css'
 import LiquidityScanner from './LiquidityScanner'
 import LockVerifier from './LockVerifier'
+import TokenInspector from './TokenInspector'
 
 // ── Real, public data (see -ASHEM/docs/MAINNET-DEPLOY-LOG.md) ──
 const LINKS = {
@@ -176,6 +177,9 @@ export default function Hearth() {
 
         {/* LP Lock Verifier */}
         <LockVerifier />
+
+        {/* Token-2022 Inspector */}
+        <TokenInspector />
 
         {/* Discord strip */}
         <section className="community-strip" aria-label="Discord community">
