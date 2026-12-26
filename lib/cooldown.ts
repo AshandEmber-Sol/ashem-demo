@@ -41,3 +41,31 @@ export async function releaseCooldown(key: string): Promise<void> {
   if (redis) await redis.del(key)
   else memUntil.delete(key)
 }
+
+// In-memory fallback for counters (dev/preview without KV only).
+const memCount = new Map<string, number>()
+
+// Atomically take one of `cap` slots in the counter `key` (e.g. one per UTC
+// day). INCR is atomic, so concurrent callers can never exceed the cap; a
+// caller that lands over it gives its increment back and gets ok:false.
+export async function reserveSlot(key: string, cap: number, ttlMs: number): Promise<{ ok: boolean; used: number }> {
+  if (redis) {
+    const used = await redis.incr(key)
+    if (used === 1) await redis.pexpire(key, ttlMs)
+    if (used > cap) {
+      await redis.decr(key)
+      return { ok: false, used: cap }
+    }
+    return { ok: true, used }
+  }
+  const used = (memCount.get(key) ?? 0) + 1
+  if (used > cap) return { ok: false, used: cap }
+  memCount.set(key, used)
+  return { ok: true, used }
+}
+
+// Give back a slot taken by reserveSlot — use when the guarded action failed.
+export async function releaseSlot(key: string): Promise<void> {
+  if (redis) await redis.decr(key)
+  else memCount.set(key, Math.max(0, (memCount.get(key) ?? 0) - 1))
+}
