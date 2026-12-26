@@ -171,9 +171,10 @@ export default function Hearth() {
             <div className="panel-heading"><h2 id="proof-title">Proof wall</h2><span className="eyebrow">VERIFY · ON-CHAIN</span></div>
             <div className="proof-count"><span>{verifText}</span><p>verifications logged</p></div>
             <div className="proof-intro">
-              {verifications ? 'Every check the community makes is counted here.' : 'Be the first — '}
-              {!verifications && <a href={LINKS.discord} target="_blank" rel="noreferrer">run /verificar-mint in Discord</a>}
-              {!verifications && '. Every check the community makes is counted here.'}
+              {/* "Be the first" only when the counter really is 0 — not while it's still loading. */}
+              {verifications === 0 ? 'Be the first — ' : 'Every check the community makes is counted here — '}
+              <a href={LINKS.discord} target="_blank" rel="noreferrer">run /verificar-mint in Discord</a>
+              {verifications === 0 ? '. Every check the community makes is counted here.' : ' to add yours.'}
             </div>
             <p className="eyebrow proof-label">PROOF, ALREADY PUBLISHED</p>
             <ul className="proof-list">
