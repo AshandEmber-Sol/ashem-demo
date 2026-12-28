@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import './hearth.css'
+import { PriceChart } from './PriceChart'
 
 type FlagLevel = 'critical' | 'caution' | 'info' | 'ok'
 interface Flag { level: FlagLevel; source: 'token' | 'liquidity' | 'locks'; title: string; detail: string }
@@ -195,6 +196,8 @@ export default function TokenReport({ initialMint }: { initialMint: string }) {
                 ))}
               </ul>
 
+              {res.pool && res.mint && <PriceChart pool={res.pool.address} mint={res.mint} poolLabel={res.pool.label} />}
+
               {res.pool && (
                 <p className="scanner-info">
                   ℹ Liquidity checks use its top pool ({res.pool.label}):{' '}
@@ -210,7 +213,7 @@ export default function TokenReport({ initialMint }: { initialMint: string }) {
           <details className="scanner-guide">
             <summary>What this report covers — and what it doesn’t</summary>
             <ol>
-              <li><strong>Covered:</strong> every authority and Token-2022 extension on the mint, the depth of its top pool against its valuation, and how much of that pool’s liquidity is burned, locked or withdrawable.</li>
+              <li><strong>Covered:</strong> every authority and Token-2022 extension on the mint, the depth of its top pool against its valuation, how much of that pool’s liquidity is burned, locked or withdrawable, and its price history there.</li>
               <li><strong>Not covered:</strong> who holds the supply, team or insider wallets, off-chain promises, and liquidity on exchanges we don’t read.</li>
               <li>There’s no overall score on purpose. A green flag means one thing was checked — not that the token is safe or worth buying.</li>
               <li>Each flag names the tool it came from. Open that tool on <a href={`${LINKS.hearth}#hearth`}>The Hearth</a> for the full detail.</li>

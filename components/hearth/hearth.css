@@ -284,3 +284,23 @@
 .ashem-hearth .report-cta h2 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
 .ashem-hearth .report-cta p { color: var(--muted); font-size: 13px; margin: 0; }
 .ashem-hearth .report-cta .scan-btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* Token Report — price chart */
+.report-chart { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+.chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.chart-title { font-size: 0.8rem; letter-spacing: 0.04em; color: rgba(240,236,228,0.7); }
+.chart-tfs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; }
+.chart-tfs button { min-width: 40px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: rgba(240,236,228,0.6); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.chart-tfs button:hover { color: #f0ece4; }
+.chart-tfs button.on { background: rgba(234,88,12,0.16); color: #f6a36b; }
+.chart-tfs button:focus-visible { outline: 2px solid #f59e0b; outline-offset: 1px; }
+.chart-readout { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 6px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.72rem; color: rgba(240,236,228,0.5); }
+.chart-readout b { font-weight: 500; color: rgba(240,236,228,0.88); }
+.chart-readout b.up { color: #5fbf86; }
+.chart-readout b.down { color: #ef7d5c; }
+.chart-box { position: relative; width: 100%; height: 340px; }
+.chart-skeleton { border-radius: 10px; background: linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.05), rgba(255,255,255,0.02)); background-size: 200% 100%; animation: chart-shimmer 1.4s linear infinite; }
+@keyframes chart-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .chart-skeleton { animation: none; } }
+@media (max-width: 560px) { .chart-box { height: 280px; } }
+.chart-stale { color: #e0b84e; }
