@@ -22,12 +22,19 @@ async function vaultValue(vaultA: string, vaultB: string, price: number): Promis
   return amt(a) * price + amt(b)
 }
 
-/** Honesty check: do the positions we measured add up to what the pool actually holds? */
-function coverageNote(measured: number, inVaults: number): string | null {
+/** Honesty check: do the positions we measured add up to what the pool actually holds?
+ *  `permanentPct` (optional) = share burned/locked forever among positions; when the vaults hold much
+ *  more than the positions (uncollected fees, stray tokens), we also give that share over everything inside. */
+function coverageNote(measured: number, inVaults: number, permanentPct = 0): string | null {
   if (inVaults <= 0) return null
   const c = measured / inVaults
   if (c > 0.9 && c < 1.1) return null
-  return `Measured positions add up to ${Math.round(c * 100)}% of the tokens in the pool's vaults.`
+  let note = `Measured positions add up to ${Math.round(c * 100)}% of the tokens in the pool's vaults.`
+  if (c < 0.9) {
+    note += ' The rest is fees not yet collected or tokens not tied to any position.'
+    if (permanentPct > 0) note += ` Counted against everything inside the vaults, the permanent share is about ${round(permanentPct * c)}%.`
+  }
+  return note
 }
 
 /** Converts a slot-or-timestamp activation point into unix seconds. */
@@ -88,7 +95,7 @@ export async function scanRaydiumClmm(pool: string, acct: Acct): Promise<LockRep
   })
   const notes = ['Shares are measured by the current value of each position.']
   try {
-    const cov = coverageNote(total, await vaultValue(pk(acct.data, 137), pk(acct.data, 169), sp * sp))
+    const cov = coverageNote(total, await vaultValue(pk(acct.data, 137), pk(acct.data, 169), sp * sp), total > 0 ? ((lockedV + burnedV) / total) * 100 : 0)
     if (cov) notes.push(cov)
   } catch { /* cosmetic */ }
   if (!burnedChecked) notes.push('Positions whose NFT was burned weren’t checked for this pool, so the burned share may be understated.')
@@ -251,3 +258,78 @@ export async function scanMeteoraDlmm(pool: string, acct: Acct): Promise<LockRep
   }
 }
 
+
+// ─────────────────────────── Orca Whirlpool ───────────────────────────
+// Whirlpool (653 B): sqrt_price@65 (u128), token_vault_a@133, token_vault_b@213.
+// Position (216 B): whirlpool@8, position_mint@40, liquidity@72 (u128), tick_lower@88, tick_upper@92.
+// LockConfig (Orca's native position lock): position@8, position_owner@40, whirlpool@72,
+//   locked_timestamp@104 (u64), lock_type@112 (0 = permanent — the only type Orca offers today).
+
+const MAX_ORCA_POSITIONS = 25_000
+
+export async function scanOrcaWhirlpool(pool: string, acct: Acct): Promise<LockReport> {
+  if (acct.data.length < 245) throw new Error('bad-pool-data')
+  const sp = toNum(u128(acct.data, 65)) / Q64
+  const filters = [{ dataSize: 216 }, { memcmp: { offset: 8, bytes: pool } }]
+  const count = await gpaCount(PROGRAMS.orcaWhirlpool, filters)
+  if (count > MAX_ORCA_POSITIONS) throw new Error('too-many-positions')
+  // Slice 40..96: position_mint +0, liquidity +32, tick_lower +48, tick_upper +52.
+  const positions = await gpa(PROGRAMS.orcaWhirlpool, filters, { offset: 40, length: 56 })
+  const lockCfgs = await gpa(PROGRAMS.orcaWhirlpool, [
+    { memcmp: { offset: 0, bytes: bs58.encode(disc('LockConfig')) } },
+    { memcmp: { offset: 72, bytes: pool } },
+  ], { offset: 8, length: 105 })
+  const lockType = new Map<string, number>()
+  for (const l of lockCfgs) lockType.set(pk(l.data, 0), u8(l.data, 104))
+
+  let burnedChecked = false
+  let burnedMint: boolean[] = []
+  if (positions.length <= MAX_NFT_CHECK) {
+    try {
+      // Supply sits at byte 36 of a mint for both SPL Token and Token-2022.
+      const mints = await getMultiple(positions.map((p) => pk(p.data, 0)), { dataSlice: { offset: 36, length: 8 }, concurrency: 3 })
+      burnedMint = mints.map((m) => !m || u64(m.data, 0) === 0n)
+      burnedChecked = true
+    } catch { /* fall back to locks only */ }
+  }
+
+  let total = 0, lockedV = 0, otherLockV = 0, burnedV = 0
+  let lockedN = 0, burnedN = 0
+  positions.forEach((p, i) => {
+    const v = clmmValue(toNum(u128(p.data, 32)), i32(p.data, 48), i32(p.data, 52), sp)
+    total += v
+    const lt = lockType.get(p.pubkey)
+    if (lt === 0) { lockedV += v; lockedN++ }
+    else if (lt !== undefined) otherLockV += v
+    else if (burnedMint[i]) { burnedV += v; burnedN++ }
+  })
+  const notes = ['Shares are measured by the current value of each position.']
+  try {
+    const cov = coverageNote(total, await vaultValue(pk(acct.data, 133), pk(acct.data, 213), sp * sp), total > 0 ? ((lockedV + burnedV) / total) * 100 : 0)
+    if (cov) notes.push(cov)
+  } catch { /* cosmetic */ }
+  if (!burnedChecked) notes.push('Positions whose NFT was burned weren’t checked for this pool, so the burned share may be understated.')
+  if (otherLockV > 0) notes.push('Some positions use an Orca lock type this tool doesn’t recognize yet; they are shown as not classified.')
+
+  const b = emptyBuckets()
+  const share = (x: number) => (total > 0 ? round((x / total) * 100) : 0)
+  b.lockedForever = share(lockedV)
+  b.burned = share(burnedV)
+  b.unclassified = share(otherLockV)
+  b.unlocked = round(Math.max(0, 100 - b.lockedForever - b.burned - b.unclassified))
+  const plural = (n: number) => `${n} position${n === 1 ? '' : 's'}`
+  const locks: LockEntry[] = []
+  if (burnedV > 0) locks.push({ kind: 'burned', pct: b.burned, label: `Position NFT burned — gone forever (${plural(burnedN)})` })
+  if (lockedV > 0) {
+    // Single lock → link straight to its LockConfig owner position; many → the pool.
+    const only = lockedN === 1 ? [...lockType.entries()].find(([, t]) => t === 0)?.[0] : undefined
+    locks.push({ kind: 'orca-lock', pct: b.lockedForever, proof: only || pool, label: `Orca position lock — locked forever (${plural(lockedN)})` })
+  }
+  return {
+    found: true, pool, poolType: 'orca-whirlpool', poolLabel: POOL_LABEL['orca-whirlpool'], basis: 'position-value',
+    buckets: total > 0 ? b : { ...b, unlocked: 0, unclassified: 100 },
+    locks, unlockedTop: [], positions: positions.length,
+    notes,
+    fetchedAt: Date.now(),
+  }
+}
