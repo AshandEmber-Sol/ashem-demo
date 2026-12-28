@@ -107,6 +107,8 @@ export default function TokenReport({ initialMint }: { initialMint: string }) {
     go('')
   }
   const copyLink = async () => {
+    // Warm the preview image at the CDN, so X / Discord get it at once when the link is pasted.
+    fetch(`/api/og/report${window.location.search}`).catch(() => {})
     try {
       await navigator.clipboard.writeText(window.location.href)
       setCopied(true)
