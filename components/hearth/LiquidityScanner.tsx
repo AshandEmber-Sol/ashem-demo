@@ -18,7 +18,7 @@ interface ScanResult {
   priceUsd?: number
   volume24h?: number
   ratioPct?: number | null
-  risk?: 'very-thin' | 'thin' | 'healthy' | 'nodata'
+  risk?: 'very-thin' | 'thin' | 'healthy' | 'anomaly' | 'nodata'
   veryLowAbsolute?: boolean
   largeCap?: boolean
   logoUrl?: string | null
@@ -33,6 +33,7 @@ const RISK: Record<string, { icon: string; label: string; note: string }> = {
   healthy: { icon: '🟢', label: 'Healthy', note: 'Pool depth is solid relative to valuation.' },
   thin: { icon: '🟡', label: 'Thin', note: 'Modest liquidity vs valuation — expect meaningful slippage.' },
   'very-thin': { icon: '🔴', label: 'Very thin', note: 'Shallow pool vs valuation — small exits move price hard.' },
+  anomaly: { icon: '⚠', label: 'Check the data', note: 'The pool holds more than the whole token is valued at. That usually means a stale price or a nearly dead token with funds left in the pool, so this ratio says nothing about depth.' },
   nodata: { icon: '⚪', label: 'No data', note: 'Not enough data to score.' },
 }
 
@@ -217,7 +218,7 @@ export default function LiquidityScanner() {
           <li>By default this shows the <strong>$ASHEM</strong> pool (or “no pool yet” before launch).</li>
           <li>To check any other token, paste its <strong>pool (pair) address</strong> or its <strong>token mint</strong> and hit Scan. With a mint we show its top pool and list the others. Works with Raydium, Orca, Meteora, PumpSwap and pump.fun tokens still on their bonding curve.</li>
           <li>Read <strong>two things</strong>: the <strong>ratio</strong> (colored badge) and the <strong>absolute liquidity</strong> in USD — a $500 pool is shallow even if the ratio looks fine.</li>
-          <li>Colors: 🟢 healthy · 🟡 thin · 🔴 very thin.</li>
+          <li>Colors: 🟢 healthy · 🟡 thin · 🔴 very thin · ⚠ check the data (liquidity above the token’s whole valuation — the ratio can’t be trusted).</li>
           <li>Not sure which address you have? Paste it anyway — pool or mint, we figure it out.</li>
         </ol>
       </details>

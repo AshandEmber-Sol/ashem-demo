@@ -77,8 +77,11 @@ function scoreFromAttributes(a: Record<string, unknown>, poolAddress: string): R
   const volume24h = num(volObj.h24)
 
   const ratioPct = reserveUsd > 0 && fdvUsd > 0 ? (reserveUsd / fdvUsd) * 100 : null
-  let risk: 'very-thin' | 'thin' | 'healthy' | 'nodata'
+  let risk: 'very-thin' | 'thin' | 'healthy' | 'anomaly' | 'nodata'
   if (ratioPct === null) risk = 'nodata'
+  // Pool worth more than the whole token: stale price or a near-dead token with quote left in the pool.
+  // Not "healthy" — the ratio stops meaning depth.
+  else if (ratioPct > 100) risk = 'anomaly'
   else if (ratioPct < 3) risk = 'very-thin'
   else if (ratioPct < 6) risk = 'thin'
   else risk = 'healthy'
