@@ -268,3 +268,19 @@
   .ashem-hearth .bh-axis { font-size: 20px; }
   .ashem-hearth .bh-label { font-size: 21px; }
 }
+
+/* ── Token Report (/report) ── */
+.ashem-hearth .report-panel { margin-top: 0; }
+.ashem-hearth .report-panel .panel-heading { flex-wrap: wrap; gap: 6px 16px; }
+.ashem-hearth .report-panel .panel-heading h1 { font-size: 24px; margin: 0; font-weight: 600; white-space: nowrap; }
+.ashem-hearth .report-flags li { align-items: flex-start; }
+.ashem-hearth .report-flags li.flag-critical { border-color: #7a3320; background: rgba(234,88,12,.06); }
+.ashem-hearth .report-flags li.flag-caution { border-color: #5a4620; }
+.ashem-hearth .report-flags li.flag-ok { opacity: .82; }
+.ashem-hearth .report-flags .power-who { color: #8a8078; font: 11px var(--font-jb), monospace; letter-spacing: .02em; }
+.ashem-hearth .report-share { height: 34px; flex: none; }
+.ashem-hearth .scanner-info a { color: var(--orange); }
+.ashem-hearth .report-cta { min-height: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 16px; padding: 20px 26px; }
+.ashem-hearth .report-cta h2 { font-size: 17px; margin: 0 0 4px; font-weight: 600; }
+.ashem-hearth .report-cta p { color: var(--muted); font-size: 13px; margin: 0; }
+.ashem-hearth .report-cta .scan-btn { display: inline-flex; align-items: center; text-decoration: none; }
