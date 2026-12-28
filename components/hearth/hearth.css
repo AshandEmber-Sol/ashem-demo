@@ -193,6 +193,12 @@
 .ashem-hearth .seg-time { background: var(--amber); }
 .ashem-hearth .seg-open { background: var(--orange); }
 .ashem-hearth .seg-unknown { background: #4f4941; }
+.ashem-hearth .seg-protocol { background: #6f7f94; }
+.ashem-hearth .lock-alt { background: none; border: 0; padding: 0; color: #d8cfc4; font: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: #4a443e; text-underline-offset: 3px; }
+.ashem-hearth .lock-alt:hover { color: var(--orange); }
+.ashem-hearth .lock-alt:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
+.ashem-hearth .lock-resolved { margin: 0 0 12px; }
+.ashem-hearth .lock-resolved a { color: inherit; }
 .ashem-hearth .lock-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; padding: 0; margin: 0 0 14px; font-size: 13px; color: #b9b0a5; }
 .ashem-hearth .lock-legend strong { color: #efe7dc; font-family: var(--font-mono, monospace); margin-left: 4px; }
 .ashem-hearth .lock-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }

@@ -1,5 +1,5 @@
 // The Hearth — LP Lock Verifier.
-// Reads any supported Solana pool on-chain and reports how much of its liquidity is burned,
+// Reads any supported Solana pool (or the pools of a token mint) on-chain and reports how much of its liquidity is burned,
 // locked forever, time-locked or withdrawable. Default (no ?pool) = the $ASHEM pool.
 // Protections: per-pool 5-min cache + best-effort per-IP cooldown on user-initiated scans.
 
