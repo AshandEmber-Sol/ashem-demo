@@ -3,11 +3,16 @@
 // Two modes:
 //   - default (no ?pool): $ASHEM — auto-discovers the token's top pool by mint.
 //     Pre-liquidity there are no pools yet → { found:false, reason:'no-pool' } → honest empty state.
-//   - ?pool=<addr>: scans any Solana pool the user pastes (user-initiated).
+//   - ?pool=<addr>: scans any Solana pool the user pastes (user-initiated). If the address isn't a
+//     pool, it's treated as a token mint: we show its top pool and list the others. A pump.fun
+//     token that hasn't graduated has no listed pools → we try its bonding curve (PDA from the mint).
 // Protections: per-pool ~60s cache (concurrent visitors share one upstream call) +
 // best-effort per-IP cooldown via Upstash (same instance as the harvest cooldown).
 
 import { NextResponse } from 'next/server'
+import { curvePda } from '@/lib/hearth/locks/pump'
+import { isMint } from '@/lib/hearth/locks/resolve'
+import { getAccount } from '@/lib/hearth/locks/rpc'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -48,6 +53,20 @@ function num(v: unknown): number {
   const n = typeof v === 'string' ? parseFloat(v) : typeof v === 'number' ? v : NaN
   return Number.isFinite(n) ? n : 0
 }
+
+const DEX_LABEL: Record<string, string> = {
+  orca: 'Orca',
+  'pump-fun': 'pump.fun curve',
+  pumpswap: 'PumpSwap',
+  raydium: 'Raydium',
+  'raydium-clmm': 'Raydium CLMM',
+  'raydium-cp': 'Raydium CPMM',
+  'meteora': 'Meteora',
+  'meteora-damm-v2': 'Meteora DAMM v2',
+}
+const dexOf = (poolObj: Record<string, unknown>): string =>
+  String((((poolObj?.relationships as Record<string, unknown>)?.dex as Record<string, unknown>)?.data as Record<string, unknown>)?.id || '')
+const dexLabel = (id: string) => DEX_LABEL[id] || id.replace(/-/g, ' ')
 
 function scoreFromAttributes(a: Record<string, unknown>, poolAddress: string): Result {
   const reserveUsd = num(a.reserve_in_usd)
@@ -112,32 +131,68 @@ async function scanPool(pool: string): Promise<Result> {
   const j = await r.json()
   const attrs = j?.data?.attributes
   if (!attrs) return { found: false, reason: 'not-found' }
-  return { ...scoreFromAttributes(attrs, pool), ...pickBaseToken(j?.data, j?.included) }
+  return { ...scoreFromAttributes(attrs, pool), ...pickBaseToken(j?.data, j?.included), dex: dexOf(j?.data), dexLabel: dexLabel(dexOf(j?.data)) }
+}
+
+type Pool = Record<string, unknown>
+const attrsOf = (p: Pool) => (p?.attributes as Record<string, unknown>) || {}
+const addrOf = (p: Pool) => (attrsOf(p).address as string) || String(p?.id || '').replace(`${NETWORK}_`, '')
+
+const baseOf = (p: Pool): string =>
+  String((((p?.relationships as Record<string, unknown>)?.base_token as Record<string, unknown>)?.data as Record<string, unknown>)?.id || '')
+
+/** Pools of a token in GeckoTerminal's own ranking (volume + liquidity), plus the score of the top one.
+ *  Pools where the token is the base come first; we don't re-sort by reserve, because a fake pool can
+ *  report an absurd reserve and would win a pure "deepest" contest. */
+async function scanToken(mint: string): Promise<Result> {
+  const r = await gtFetch(`/networks/${NETWORK}/tokens/${mint}/pools?include=base_token`)
+  if (r.status === 404) return { found: false, reason: 'no-pool' }
+  if (r.status === 429) return { found: false, reason: 'rate-limited' }
+  if (!r.ok) return { found: false, reason: 'upstream-error' }
+  const j = await r.json()
+  const pools: Pool[] = (Array.isArray(j?.data) ? j.data : []).slice()
+  if (pools.length === 0) return { found: false, reason: 'no-pool' }
+  const asBase = pools.filter((p) => baseOf(p) === `${NETWORK}_${mint}`)
+  // Only ever the quote side (USDC, USDT…): "its pool" has no meaning, and the list is full of junk pairs.
+  if (!asBase.length) return { found: false, reason: 'quote-token' }
+  pools.splice(0, pools.length, ...asBase)
+  const [top, ...rest] = pools
+  return {
+    ...scoreFromAttributes(attrsOf(top), addrOf(top)),
+    ...pickBaseToken(top, j?.included),
+    dex: dexOf(top),
+    dexLabel: dexLabel(dexOf(top)),
+    otherPools: rest
+      // A token has one bonding curve; extra "pump-fun" rows GeckoTerminal lists aren't its pools.
+      .filter((p) => num(attrsOf(p).reserve_in_usd) > 0 && dexOf(p) !== 'pump-fun')
+      .slice(0, 4)
+      .map((p) => ({ pool: addrOf(p), label: dexLabel(dexOf(p)), liquidityUsd: num(attrsOf(p).reserve_in_usd) })),
+  }
 }
 
 async function scanAshem(): Promise<Result> {
-  const r = await gtFetch(`/networks/${NETWORK}/tokens/${ASHEM_MINT}/pools?include=base_token`)
-  if (r.status === 404) return { found: false, reason: 'no-pool', mode: 'ashem' }
-  if (r.status === 429) return { found: false, reason: 'rate-limited', mode: 'ashem' }
-  if (!r.ok) return { found: false, reason: 'upstream-error', mode: 'ashem' }
-  const j = await r.json()
-  const pools = Array.isArray(j?.data) ? j.data : []
-  if (pools.length === 0) return { found: false, reason: 'no-pool', mode: 'ashem' }
-  // Pick the deepest pool by reserve.
-  const top = pools.reduce((best: Record<string, unknown>, p: Record<string, unknown>) => {
-    const a = (p?.attributes as Record<string, unknown>) || {}
-    const b = (best?.attributes as Record<string, unknown>) || {}
-    return num(a.reserve_in_usd) > num(b.reserve_in_usd) ? p : best
-  }, pools[0])
-  const attrs = (top?.attributes as Record<string, unknown>) || {}
-  const addr = (attrs.address as string) || String(top?.id || '').replace(`${NETWORK}_`, '')
-  return { ...scoreFromAttributes(attrs, addr), ...pickBaseToken(top, j?.included), mode: 'ashem' }
+  return { ...(await scanToken(ASHEM_MINT)), mode: 'ashem' }
+}
+
+/** The address isn't a pool → try it as a token mint, then as a pump.fun token on its curve. */
+async function scanAsMint(mint: string): Promise<Result> {
+  const t = await scanToken(mint)
+  if (t.found) return { ...t, resolvedFrom: mint }
+  if (t.reason !== 'no-pool') return t
+  let curve: string
+  try {
+    curve = curvePda(mint)
+  } catch {
+    return { found: false, reason: 'not-found' }
+  }
+  const c = await scanPool(curve)
+  return c.found ? { ...c, resolvedFrom: mint } : { found: false, reason: 'not-found' }
 }
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
   const poolParam = (searchParams.get('pool') || '').trim()
-  const mode = poolParam ? 'pool' : 'ashem'
+  const mode = poolParam && poolParam !== ASHEM_MINT ? 'pool' : 'ashem'
 
   if (mode === 'pool' && !ADDR_RE.test(poolParam)) {
     return NextResponse.json({ ok: true, found: false, reason: 'invalid-address', mode }, { status: 200 })
@@ -145,7 +200,7 @@ export async function GET(req: Request) {
 
   const cacheKey = mode === 'pool' ? `pool:${poolParam}` : 'ashem'
   const hit = cache.get(cacheKey)
-  if (hit && Date.now() - hit.ts < TTL) return NextResponse.json({ ok: true, ...hit.body, cached: true })
+  if (hit && Date.now() - hit.ts < TTL) return NextResponse.json({ ok: true, ...hit.body, mode, cached: true })
 
   // Rate-limit only user-initiated arbitrary scans (the $ASHEM default is cached & shared).
   if (mode === 'pool') {
@@ -156,11 +211,22 @@ export async function GET(req: Request) {
   }
 
   try {
-    const body = mode === 'pool' ? await scanPool(poolParam) : await scanAshem()
+    let body: Result
+    if (mode === 'ashem') body = await scanAshem()
+    else {
+      // One cheap RPC read tells a mint from a pool, so we don't spend a GeckoTerminal call on a 404.
+      let mint = false
+      try {
+        const a = await getAccount(poolParam)
+        mint = !!a && isMint(a)
+      } catch { /* RPC hiccup → just try it as a pool */ }
+      body = mint ? await scanAsMint(poolParam) : await scanPool(poolParam)
+      if (!mint && !body.found && body.reason === 'not-found') body = await scanAsMint(poolParam)
+    }
     if (body.found) cache.set(cacheKey, { ts: Date.now(), body }) // only cache successful reads
-    return NextResponse.json({ ok: true, ...body })
+    return NextResponse.json({ ok: true, ...body, mode })
   } catch {
-    if (hit) return NextResponse.json({ ok: true, ...hit.body, stale: true })
+    if (hit) return NextResponse.json({ ok: true, ...hit.body, mode, stale: true })
     return NextResponse.json({ ok: true, found: false, reason: 'error', mode })
   }
 }

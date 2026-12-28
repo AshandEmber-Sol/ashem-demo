@@ -198,6 +198,7 @@
 .ashem-hearth .lock-alt:hover { color: var(--orange); }
 .ashem-hearth .lock-alt:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 3px; }
 .ashem-hearth .lock-resolved { margin: 0 0 12px; }
+.ashem-hearth .scanner-result > .scanner-info + .lock-holders { margin-top: 14px; }
 .ashem-hearth .lock-resolved a { color: inherit; }
 .ashem-hearth .lock-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; padding: 0; margin: 0 0 14px; font-size: 13px; color: #b9b0a5; }
 .ashem-hearth .lock-legend strong { color: #efe7dc; font-family: var(--font-mono, monospace); margin-left: 4px; }
