@@ -24,13 +24,21 @@ const MANUAL_FALLBACK: ManualRow[] = [
  * Harvests whose fees came (mostly) from the team moving its own tokens. Every transfer pays 1.5%,
  * so a move of X withholds 0.015·X; a deposit into the pool withholds (sent − received).
  * The guard burns 2/3 of each harvest → teamBurn = 2/3 · teamFees (capped at the harvest's burn).
+ * On top of these, every harvest also carries the "echo" of the one before it: the guard's transfer
+ * of the dev's 1/3 pays 1.5% like any transfer, and that fee is collected on the next run (see below).
  */
 const TEAM_FEES: Record<string, { teamFees: number; label: string }> = {
   '2026-09-07T21:36:06Z': { teamFees: 120_000_000 * 0.015 + (118_200_000 - 116_427_000.97), label: 'Launch day: team hop to Fee-Key + pool deposit, plus launch trading' },
   '2026-09-10T04:54:57Z': { teamFees: 500_000_000 * 0.015 + (30_000_000 - 29_549_998.03), label: 'Treasury split into Ember Reserve + operating wallet' },
   '2026-09-12T04:44:33Z': { teamFees: 9_500_000 * 0.015 + (8_843_957 - 8_711_297), label: 'Liquidity week 1: Reserve hop + pool deposit' },
   '2026-12-25T18:51:39Z': { teamFees: 15_300_000 * 0.015 + (15_027_619.913939572 - 14_802_205.615), label: 'Liquidity week 2: Reserve hop + pool deposit' },
+  // Transfer fee withheld at the Streamflow escrow when 466,875,228.43 left the Reserve (program log).
+  '2026-12-27T22:28:55Z': { teamFees: 7_003_128.42639594, label: 'Ember Reserve vesting: deposit into the Streamflow escrow' },
 }
+
+/** Fee the guard's own transfer of the dev's 1/3 pays (1.5%); it shows up in the next harvest. */
+const DEV_CUT_FEE = 0.015
+const ECHO_LABEL = 'Fee on the dev’s 1/3 of the previous harvest (paid by the guard’s transfer)'
 
 interface ManualRow { ts: string; raw: bigint; tx: string; label: string }
 
@@ -84,16 +92,24 @@ export async function burnHistory(): Promise<BurnHistory> {
   let toDev = 0
 
   if (ledgerCsv) {
-    for (const [ts, , burnCut, devCut, burnSig] of rows(ledgerCsv)) {
+    let prevDevCut = 0
+    for (const [ts, total, burnCut, devCut, burnSig] of rows(ledgerCsv)) {
+      if (!/^\d{4}-/.test(ts)) continue // header
       const burn = Number(BigInt(burnCut)) / UNIT
-      toDev += Number(BigInt(devCut)) / UNIT
+      const fees = Number(BigInt(total)) / UNIT
+      const dev = Number(BigInt(devCut)) / UNIT
+      toDev += dev
+      const echo = Math.min(fees, prevDevCut * DEV_CUT_FEE)
+      prevDevCut = dev
       if (burn <= 0) continue
       const ann = TEAM_FEES[ts]
       const preLaunch = Date.parse(ts) < POOL_OPENED // no pool yet → only the team's own test transfers paid fees
+      const teamFees = Math.min(fees, (ann?.teamFees ?? 0) + echo)
+      const mostlyEcho = !ann && fees > 0 && echo / fees >= 0.99
       events.push({
         ts: Date.parse(ts), kind: 'guard', amount: burn,
-        teamBurn: preLaunch ? burn : ann ? Math.min(burn, (ann.teamFees * 2) / 3) : 0,
-        label: preLaunch ? 'Pre-launch test transfers (team)' : ann?.label ?? 'Fees from trading and transfers',
+        teamBurn: preLaunch ? burn : Math.min(burn, (teamFees * 2) / 3),
+        label: preLaunch ? 'Pre-launch test transfers (team)' : ann?.label ?? (mostlyEcho ? ECHO_LABEL : 'Fees from trading and transfers'),
         tx: burnSig,
       })
     }
