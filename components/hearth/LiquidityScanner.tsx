@@ -2,7 +2,7 @@
 
 // The Hearth — Liquidity Risk Scanner.
 // Default view = $ASHEM (honest empty state pre-liquidity). Users can paste any Solana
-// pool address to scan it. Data via /api/hearth/liquidity (server-side GeckoTerminal proxy).
+// pool address — or a token mint, and we pick its top pool — to scan it. Data via /api/hearth/liquidity (server-side GeckoTerminal proxy).
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
@@ -18,23 +18,29 @@ interface ScanResult {
   priceUsd?: number
   volume24h?: number
   ratioPct?: number | null
-  risk?: 'very-thin' | 'thin' | 'healthy' | 'nodata'
+  risk?: 'very-thin' | 'thin' | 'healthy' | 'anomaly' | 'nodata'
   veryLowAbsolute?: boolean
   largeCap?: boolean
   logoUrl?: string | null
   symbol?: string | null
+  dex?: string
+  dexLabel?: string
+  resolvedFrom?: string
+  otherPools?: { pool: string; label: string; liquidityUsd: number }[]
 }
 
 const RISK: Record<string, { icon: string; label: string; note: string }> = {
   healthy: { icon: '🟢', label: 'Healthy', note: 'Pool depth is solid relative to valuation.' },
   thin: { icon: '🟡', label: 'Thin', note: 'Modest liquidity vs valuation — expect meaningful slippage.' },
   'very-thin': { icon: '🔴', label: 'Very thin', note: 'Shallow pool vs valuation — small exits move price hard.' },
+  anomaly: { icon: '⚠', label: 'Check the data', note: 'The pool holds more than the whole token is valued at. That usually means a stale price or a nearly dead token with funds left in the pool, so this ratio says nothing about depth.' },
   nodata: { icon: '⚪', label: 'No data', note: 'Not enough data to score.' },
 }
 
 const REASONS: Record<string, string> = {
-  'not-found': "No pool found for that address. Use a Solana pool (pair) address — not the token mint.",
+  'not-found': "No pool found for that address — it isn't a listed pool, and no pools were found for it as a token mint.",
   'invalid-address': "That doesn't look like a Solana address.",
+  'quote-token': "That token is mostly the other side of trading pairs (like USDC). Paste the pool, or the mint of the token you want to check.",
   'too-fast': 'Too many scans — wait a second and try again.',
   'rate-limited': 'The data source is busy right now. Try again in a moment.',
   'upstream-error': "Couldn't reach the data source. Try again.",
@@ -52,25 +58,38 @@ const fmtPrice = (n?: number) => {
   return n < 0.01 ? '$' + n.toPrecision(2) : '$' + n.toLocaleString('en-US', { maximumFractionDigits: 6 })
 }
 
+const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
+
 export default function LiquidityScanner() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(true)
   const [res, setRes] = useState<ScanResult | null>(null)
 
-  const run = useCallback(async (pool?: string) => {
-    setLoading(true)
+  const fetchResult = useCallback(async (pool?: string): Promise<ScanResult> => {
     try {
       const url = pool ? `/api/hearth/liquidity?pool=${encodeURIComponent(pool)}` : '/api/hearth/liquidity'
-      const j = (await (await fetch(url, { cache: 'no-store' })).json()) as ScanResult
-      setRes(j)
+      return (await (await fetch(url, { cache: 'no-store' })).json()) as ScanResult
     } catch {
-      setRes({ ok: false, found: false, reason: 'error' })
-    } finally {
-      setLoading(false)
+      return { ok: false, found: false, reason: 'error' }
     }
   }, [])
 
-  useEffect(() => { run() }, [run]) // default = $ASHEM
+  const run = useCallback(async (pool?: string) => {
+    setLoading(true)
+    setRes(await fetchResult(pool))
+    setLoading(false)
+  }, [fetchResult])
+
+  // Initial load ($ASHEM): state is only set from the async callback.
+  useEffect(() => {
+    let alive = true
+    fetchResult().then((r) => {
+      if (!alive) return
+      setRes(r)
+      setLoading(false)
+    })
+    return () => { alive = false }
+  }, [fetchResult])
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -100,10 +119,10 @@ export default function LiquidityScanner() {
           type="text"
           inputMode="text"
           spellCheck={false}
-          placeholder="Paste a Solana pool address…"
+          placeholder="Paste a pool address or token mint…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          aria-label="Solana pool address"
+          aria-label="Solana pool address or token mint"
         />
         <button type="submit" className="scan-btn" disabled={loading}>{loading ? 'Scanning…' : 'Scan'}</button>
         {res?.mode === 'pool' && (
@@ -135,8 +154,8 @@ export default function LiquidityScanner() {
                 <span className="scanner-token">{res.tokenName}</span>
                 {isAshem ? (
                   <span className="scanner-tag">official $ASHEM pool</span>
-                ) : res.symbol ? (
-                  <span className="scanner-tag">{res.symbol}</span>
+                ) : res.symbol || res.dexLabel ? (
+                  <span className="scanner-tag">{[res.symbol, res.dexLabel].filter(Boolean).join(' · ')}</span>
                 ) : null}
               </span>
             </div>
@@ -161,7 +180,26 @@ export default function LiquidityScanner() {
           {res.largeCap && (
             <p className="scanner-info">ℹ Large-cap token — its liquidity is spread across many pools and exchanges, so this single-pool ratio understates the real depth.</p>
           )}
+          {res.dex === 'pump-fun' && (
+            <p className="scanner-info">ℹ pump.fun bonding curve — there’s no LP pool yet: price follows the curve and the creator can’t pull this liquidity. When the curve fills, it moves to PumpSwap.</p>
+          )}
           {risk && <p className="risk-note">{risk.note}</p>}
+          {res.resolvedFrom && (
+            <p className="scanner-info">ℹ You pasted a token mint ({short(res.resolvedFrom)}) — showing its top pool on GeckoTerminal.</p>
+          )}
+          {res.otherPools && res.otherPools.length > 0 && (
+            <div className="lock-holders">
+              <span className="eyebrow">OTHER POOLS OF THIS TOKEN — TAP TO SCAN</span>
+              <ul>
+                {res.otherPools.map((p) => (
+                  <li key={p.pool}>
+                    <button type="button" className="lock-alt" onClick={() => { setInput(p.pool); run(p.pool) }}>{p.label} · {short(p.pool)}</button>
+                    <strong>{fmtUsd(p.liquidityUsd)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       ) : isAshem && res?.reason === 'no-pool' ? (
         <div className="scanner-empty">
@@ -178,10 +216,10 @@ export default function LiquidityScanner() {
         <summary>How to use</summary>
         <ol>
           <li>By default this shows the <strong>$ASHEM</strong> pool (or “no pool yet” before launch).</li>
-          <li>To check any other token, paste a <strong>Solana pool (pair) address</strong> — not the token mint — and hit Scan.</li>
+          <li>To check any other token, paste its <strong>pool (pair) address</strong> or its <strong>token mint</strong> and hit Scan. With a mint we show its top pool and list the others. Works with Raydium, Orca, Meteora, PumpSwap and pump.fun tokens still on their bonding curve.</li>
           <li>Read <strong>two things</strong>: the <strong>ratio</strong> (colored badge) and the <strong>absolute liquidity</strong> in USD — a $500 pool is shallow even if the ratio looks fine.</li>
-          <li>Colors: 🟢 healthy · 🟡 thin · 🔴 very thin.</li>
-          <li>Find a pool address on GeckoTerminal, Solscan, or your DEX — copy the pool (pair) address.</li>
+          <li>Colors: 🟢 healthy · 🟡 thin · 🔴 very thin · ⚠ check the data (liquidity above the token’s whole valuation — the ratio can’t be trusted).</li>
+          <li>Not sure which address you have? Paste it anyway — pool or mint, we figure it out.</li>
         </ol>
       </details>
 
