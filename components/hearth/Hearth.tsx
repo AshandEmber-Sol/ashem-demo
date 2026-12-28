@@ -189,6 +189,15 @@ export default function Hearth() {
           </section>
         </div>
 
+        {/* Token Report — every check on one token, on its own shareable page */}
+        <section className="dashboard-panel report-cta" aria-labelledby="report-cta-title">
+          <div>
+            <h2 id="report-cta-title">Token Report</h2>
+            <p>Run every check below on one token at once — with a link you can share.</p>
+          </div>
+          <a className="scan-btn" href="/report">Open the report →</a>
+        </section>
+
         {/* Burn history */}
         <BurnHistory />
 
