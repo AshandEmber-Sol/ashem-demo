@@ -35,6 +35,7 @@ export const LINKS = {
   website: 'https://ashem.xyz',
   dappMirror: 'https://ashem-demo.vercel.app',
   x: 'https://x.com/ashembersol',
+  reddit: 'https://www.reddit.com/r/AshAndEmber/',
   github: 'https://github.com/AshandEmber-Sol',
 };
 
