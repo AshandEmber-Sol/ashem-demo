@@ -4,6 +4,8 @@ Ash & Ember ($ASHEM) runs a **public bug bounty** instead of a paid audit — we
 
 This policy covers the `ashem-demo` repository: the interactive **devnet demo**. It is **lower priority** than the core `-ASHEM` repo — the demo runs on Solana Devnet with zero-value tokens — but its **operational surface is in scope**: the faucet/dispenser and the `GH_DISPATCH_TOKEN` are worth trying to break.
 
+> $ASHEM itself is live on Solana mainnet; this policy's "devnet" wording refers only to the demo.
+>
 > The bounty model, response times, and payment rules below are the same across both `$ASHEM` repositories. The core repo is [`-ASHEM`](https://github.com/AshandEmber-Sol/-ASHEM).
 
 ## Scope

@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 export function TestnetBanner() {
   return (
     <div
@@ -25,7 +27,8 @@ export function TestnetBanner() {
       </svg>
       <span>
         <b style={{ fontWeight: 700, color: '#e7ebf1' }}>Solana Devnet</b>
-        {' '}— test network. Nothing here has value or any relationship to mainnet.
+        {' '}— practice demo with valueless test tokens. The real $ASHEM is{' '}
+        <Link href="/" style={{ color: '#e7ebf1', textDecoration: 'underline' }}>live on mainnet</Link>.
       </span>
     </div>
   )

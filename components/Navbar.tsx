@@ -233,7 +233,7 @@ export function Navbar() {
                   <span className="text-muted mx-1">&amp;</span>
                   <span style={{ color: 'var(--glow)' }}>EMBER</span>
                 </h2>
-                <p className="mono text-xs mt-0.5" style={{ color: 'rgba(234,88,12,0.6)' }}>$ASHEM · Solana Devnet</p>
+                <p className="mono text-xs mt-0.5" style={{ color: 'rgba(234,88,12,0.6)' }}>$ASHEM demo · Solana Devnet</p>
               </>
             )}
           </div>
@@ -305,7 +305,7 @@ export function Navbar() {
                   <span className="text-ember font-semibold">Solana&apos;s Token-2022 standard</span>, with an automated,
                   on-chain burn-and-fee mechanism. This site is its{' '}
                   <strong style={{ color: 'var(--text)' }}>devnet demo</strong> — a way to verify that mechanism
-                  yourself, on-chain and ahead of mainnet, without taking our word for it. Every interaction here —
+                  yourself, on-chain, without taking our word for it. The real token is live on Solana mainnet. Every interaction here —
                   transfers, claims, harvests — is a real transaction on Solana Devnet.
                 </p>
               </div>

@@ -1,21 +1,38 @@
-# Ash & Ember ($ASHEM) — Devnet Demo
+# Ash & Ember ($ASHEM): website and devnet demo
+
+> **$ASHEM is live on Solana mainnet since 2026-07-26.**
+> Mint: [`BGRvzRVpdPvzHQXPax5MqERsxZLprvWVTvUzpUUUhXot`](https://solscan.io/token/BGRvzRVpdPvzHQXPax5MqERsxZLprvWVTvUzpUUUhXot)
+>
+> The token's own code, burn ledger and deployment log are in
+> [`AshandEmber-Sol/-ASHEM`](https://github.com/AshandEmber-Sol/-ASHEM).
+
+This repository is the website, https://ashem.xyz. Most of it reads **Solana mainnet**; one page is a practice demo on devnet.
+
+| Page | Network | What it is |
+|---|---|---|
+| [`/`](https://ashem.xyz) | Mainnet | The token's live supply, fee and authorities |
+| [`/hearth`](https://ashem.xyz/hearth) | Mainnet | Burn tracker, burn history and on-chain verification tools |
+| [`/report`](https://ashem.xyz/report) | Mainnet | Token Report for any Solana token |
+| [`/demo`](https://ashem.xyz/demo) | Devnet | Practice demo with test tokens |
+
+# The devnet demo (`/demo`)
 
 An interactive, on-chain demonstration of the $ASHEM mechanism on **Solana devnet**.
-Every action here is a real transaction — nothing is simulated. This interface has
+Every action in it is a real devnet transaction; nothing is simulated. The demo has
 **no smart contract of its own**; it only calls Token-2022's native instructions (and,
 for swaps, an already-deployed Raydium CPMM program).
 
-> **Solana Devnet — test network. Nothing here has value or any relationship to mainnet.**
-> The SOL and $ASHEM dispensed are devnet-only test funds. Claiming or using them creates
-> no allocation, whitelist, or expectation for mainnet.
+> The SOL and $ASHEM dispensed by the demo are devnet-only test funds with no value. They are
+> separate from the mainnet token, and claiming or using them creates no allocation, whitelist,
+> or expectation.
 
 ## What it does
 - **Claim** a small amount of devnet SOL + $ASHEM from a dedicated faucet.
 - **Transfer** $ASHEM and watch Token-2022 withhold the 1.5% fee live.
-- **Harvest** — trigger the same production GitHub Actions workflow (`endgame.sh`) that
-  harvests withheld fees and burns 2/3 (1/3 to the dev wallet). The real engine, not a
-  simulation.
-- **Live mint stats** — circulating supply, current fee, and distance to the 300M burn
+- **Harvest** — trigger the devnet GitHub Actions workflow. It runs the same `endgame.sh` script used on
+  mainnet: it harvests withheld fees and burns 2/3 (1/3 to the dev wallet). It cannot trigger the
+  mainnet workflow.
+- **Live mint stats** (devnet mint) — circulating supply, current fee, and distance to the 300M burn
   floor, read directly from the mint.
 - **Swap** — built but currently disabled on devnet (see Notes).
 
