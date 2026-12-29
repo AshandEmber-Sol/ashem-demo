@@ -160,7 +160,7 @@ export function RiskDisclaimer({ onAcknowledge }: { onAcknowledge: () => void })
                   <span className="text-muted mx-1">&amp;</span>
                   <span className="text-lava">EMBER</span>
                 </h1>
-                <p className="text-xs text-muted tracking-widest uppercase mt-1">$ASHEM — Solana Devnet</p>
+                <p className="text-xs text-muted tracking-widest uppercase mt-1">$ASHEM demo — Solana Devnet</p>
               </div>
             </div>
 
@@ -184,9 +184,10 @@ export function RiskDisclaimer({ onAcknowledge }: { onAcknowledge: () => void })
               style={{ color: 'rgba(240,236,228,0.85)' }}
             >
               <strong className="text-glow" style={{ color: 'var(--glow)' }}>WARNING:</strong>{' '}
-              $ASHEM is a{' '}
-              <strong className="text-ember">DEVNET Demo</strong>. Tokens have{' '}
-              <strong className="text-red-400">ZERO mainnet value</strong>. Every action here triggers a real on-chain
+              this page is a{' '}
+              <strong className="text-ember">DEVNET demo</strong>. Its test tokens have{' '}
+              <strong className="text-red-400">ZERO value</strong> and are not the real $ASHEM, which is live on
+              Solana mainnet. Every action here triggers a real on-chain
               transaction on Solana Devnet. No custom smart contracts are used; this interface interacts
               directly with{' '}
               <span className="mono text-accent">Token-2022&apos;s</span> native instructions.

@@ -1,0 +1,34 @@
+# Ash & Ember ($ASHEM)
+
+> $ASHEM is a Token-2022 memecoin live on Solana mainnet since 2026-07-26.
+
+- Network: Solana mainnet-beta
+- Mint: BGRvzRVpdPvzHQXPax5MqERsxZLprvWVTvUzpUUUhXot
+- Trading: ASHEM/SOL pool on Raydium (CPMM), open since 2026-09-07. Pool: HGbXLfdyadNCT591B3RYPVNBHvv9gVV3Eubg6uZ9WrR6
+- Supply: 1,000,000,000 at creation; it falls with each burn, toward a floor of 300,000,000
+- Transfer fee: always 1.5%. Of the harvested fees, 2/3 are burned and 1/3 goes to the dev wallet
+- Mint, freeze and metadata authorities: revoked
+- Still active by design: transfer-fee config and withdraw-withheld authorities, used by the public harvest script
+
+Devnet is used only by the practice demo at https://ashem.xyz/demo. Its test tokens are not the $ASHEM token.
+
+## Verify
+
+- [Mint on Solscan](https://solscan.io/token/BGRvzRVpdPvzHQXPax5MqERsxZLprvWVTvUzpUUUhXot)
+- [Pool on GeckoTerminal](https://www.geckoterminal.com/solana/pools/HGbXLfdyadNCT591B3RYPVNBHvv9gVV3Eubg6uZ9WrR6)
+- [Mainnet deployment log](https://github.com/AshandEmber-Sol/-ASHEM/blob/main/docs/MAINNET-DEPLOY-LOG.md)
+- [Mainnet harvest and burn ledger](https://github.com/AshandEmber-Sol/-ASHEM/blob/main/state/mainnet/harvest-ledger.csv)
+
+## Pages
+
+- [Home](https://ashem.xyz): live supply, fee and authorities
+- [The Hearth](https://ashem.xyz/hearth): burn tracker, burn history and verification tools
+- [Token Report](https://ashem.xyz/report): authority and liquidity facts for any Solana token
+
+## Official links
+
+- [GitHub, token](https://github.com/AshandEmber-Sol/-ASHEM)
+- [GitHub, website and demo](https://github.com/AshandEmber-Sol/ashem-demo)
+- [X](https://x.com/ashembersol)
+- [Discord](https://discord.gg/x2EXHsztxp)
+- [Reddit](https://www.reddit.com/r/AshAndEmber/)

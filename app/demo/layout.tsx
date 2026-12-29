@@ -5,7 +5,8 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
   title: 'Ash & Ember ($ASHEM) — Devnet Demo',
   description:
-    'A live, immersive on-chain demonstration of Solana Token-2022. Every action triggers a real devnet transaction. Zero mainnet value.',
+    'Practice demo of the $ASHEM mechanism on Solana devnet, with test tokens that have no value. The real $ASHEM token is live on Solana mainnet: see ashem.xyz.',
+  alternates: { canonical: 'https://ashem.xyz/demo' },
 }
 
 export default function DemoLayout({ children }: { children: React.ReactNode }) {

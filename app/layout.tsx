@@ -25,7 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Ash & Ember · $ASHEM',
   description:
-    "A Solana Token-2022 memecoin whose every mechanic is verifiable on-chain. We don't ask for trust — we publish proof.",
+    "A memecoin live on Solana mainnet (Token-2022) whose every mechanic is verifiable on-chain. We don't ask for trust — we publish proof.",
   keywords: ['Solana', 'Token-2022', 'ASHEM', 'Ash & Ember', 'memecoin', 'on-chain'],
 }
 
