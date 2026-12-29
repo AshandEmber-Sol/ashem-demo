@@ -256,6 +256,7 @@ export function handleLinks(): MessagePayload {
       { name: 'X', value: LINKS.x, inline: true },
       { name: 'GitHub (source & proofs)', value: LINKS.github, inline: true },
       { name: 'Discord', value: discordInvite(), inline: true },
+      { name: 'Reddit', value: LINKS.reddit, inline: true },
       { name: 'Mint (verify on Solscan)', value: `[\`${MINT}\`](${solscanToken(MINT)})` },
     ],
     footer: FOOTER,

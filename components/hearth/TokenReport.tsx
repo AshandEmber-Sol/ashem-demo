@@ -32,6 +32,7 @@ const LINKS = {
   home: '/', hearth: '/hearth', demo: '/demo', terms: '/terms',
   x: 'https://x.com/ashembersol',
   discord: 'https://discord.gg/x2EXHsztxp',
+  reddit: 'https://www.reddit.com/r/AshAndEmber/',
   github: 'https://github.com/AshandEmber-Sol',
 }
 
@@ -234,6 +235,7 @@ export default function TokenReport({ initialMint }: { initialMint: string }) {
           <a href={LINKS.hearth}>The Hearth</a>
           <a href={LINKS.x} target="_blank" rel="noreferrer">X</a>
           <a href={LINKS.discord} target="_blank" rel="noreferrer">Discord</a>
+          <a href={LINKS.reddit} target="_blank" rel="noreferrer">Reddit</a>
           <a href={LINKS.github} target="_blank" rel="noreferrer">GitHub</a>
           <a href={LINKS.terms}>Terms &amp; Risk</a>
         </nav>

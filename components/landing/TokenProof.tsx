@@ -23,6 +23,7 @@ const LINKS = {
   demo: '/demo',
   x: 'https://x.com/ashembersol',
   discord: 'https://discord.gg/x2EXHsztxp',
+  reddit: 'https://www.reddit.com/r/AshAndEmber/',
   github: 'https://github.com/AshandEmber-Sol',
   repo: 'https://github.com/AshandEmber-Sol/-ASHEM',
   actions: 'https://github.com/AshandEmber-Sol/-ASHEM/actions',
@@ -251,6 +252,7 @@ function CopyButton({ value }: { value: string }) {
             <a href={LINKS.demo}>Devnet demo</a>
             <a href={LINKS.x} target="_blank" rel="noreferrer">X · @ashembersol</a>
             <a href={LINKS.discord} target="_blank" rel="noreferrer">Discord</a>
+            <a href={LINKS.reddit} target="_blank" rel="noreferrer">Reddit · r/AshAndEmber</a>
             <a href={LINKS.github} target="_blank" rel="noreferrer">GitHub</a>
           </div>
           <p className="fine-print">Anything not on this list is not us. Report impostors with /reportar-scam in Discord.</p>

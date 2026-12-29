@@ -40,6 +40,9 @@ export function Footer() {
         <ExternalLink site="discord" href="https://discord.gg/x2EXHsztxp" className="text-xs text-muted">
           Discord
         </ExternalLink>
+        <ExternalLink site="reddit" href="https://www.reddit.com/r/AshAndEmber/" className="text-xs text-muted">
+          r/AshAndEmber
+        </ExternalLink>
         <ExternalLink site="github" href="https://github.com/AshandEmber-Sol" className="text-xs text-muted">
           AshandEmber-Sol
         </ExternalLink>
